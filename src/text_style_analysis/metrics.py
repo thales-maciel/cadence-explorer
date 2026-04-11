@@ -38,20 +38,32 @@ def build_sentence_frame(
             }
         )
 
-    paragraph_idx, sentence_idx, sentence_text = zip(*rows)
+    paragraph_idx, _, sentence_text = zip(*rows)
     df = pl.DataFrame(
         {
             "book_id": [book_id] * len(rows),
             "title": [title] * len(rows),
             "author": [author] * len(rows),
-            "sentence_idx": list(sentence_idx),
             "paragraph_idx": list(paragraph_idx),
             "sentence_text": list(sentence_text),
         }
-    )
-    return df.with_columns(
+    ).with_columns(
         pl.col("sentence_text").map_elements(word_count, return_dtype=pl.Int64).alias("word_count"),
         pl.col("sentence_text").str.len_chars().alias("char_count"),
+    )
+
+    # Drop punctuation-only "sentences" (scene breaks, stray glyphs) and
+    # re-number sentence_idx so it stays contiguous.
+    df = df.filter(pl.col("word_count") > 0).with_row_index(name="sentence_idx")
+    return df.select(
+        "book_id",
+        "title",
+        "author",
+        pl.col("sentence_idx").cast(pl.Int64),
+        "paragraph_idx",
+        "sentence_text",
+        "word_count",
+        "char_count",
     )
 
 
