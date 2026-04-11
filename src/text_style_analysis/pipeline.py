@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+import urllib.request
 
 import polars as pl
 
@@ -11,10 +11,23 @@ from .metrics import build_sentence_frame, summarize_book
 from .tokenize import iter_sentences
 
 
+def ensure_raw(book: Book) -> None:
+    if book.raw_path.exists():
+        return
+    if not book.source_url:
+        raise FileNotFoundError(
+            f"{book.raw_path} missing and no source_url set for {book.book_id}"
+        )
+    book.raw_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"[fetch] {book.book_id}: {book.source_url}")
+    urllib.request.urlretrieve(book.source_url, book.raw_path)
+
+
 def clean_book(book: Book, *, force: bool = False) -> str:
-    cleaned_path = book.cleaned_path()
+    cleaned_path = book.cleaned_path
     if cleaned_path.exists() and not force:
         return read_text(cleaned_path)
+    ensure_raw(book)
     raw = read_text(book.raw_path)
     cleaned = clean_text(raw, strip_gutenberg=True)
     write_text(cleaned_path, cleaned)
@@ -22,7 +35,7 @@ def clean_book(book: Book, *, force: bool = False) -> str:
 
 
 def sentence_frame_for(book: Book, *, force: bool = False) -> pl.DataFrame:
-    out = book.sentences_path()
+    out = book.sentences_path
     if out.exists() and not force:
         return read_parquet(out)
 
@@ -45,18 +58,15 @@ def run(
     force: bool = False,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     books = books or BOOKS
-    frames: list[pl.DataFrame] = []
-    for book in books:
-        if not book.raw_path.exists():
-            print(f"[skip] {book.book_id}: missing raw file at {book.raw_path}")
-            continue
-        print(f"[run ] {book.book_id}: {book.title}")
-        frames.append(sentence_frame_for(book, force=force))
-
-    if not frames:
-        print("[done] no books processed")
+    if not books:
+        print("[done] no books registered in books.toml")
         empty = pl.DataFrame()
         return empty, empty
+
+    frames: list[pl.DataFrame] = []
+    for book in books:
+        print(f"[run ] {book.book_id}: {book.title}")
+        frames.append(sentence_frame_for(book, force=force))
 
     sentences = pl.concat(frames, how="vertical_relaxed")
     summary = summarize_book(sentences)

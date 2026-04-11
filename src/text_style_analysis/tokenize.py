@@ -9,13 +9,21 @@ from spacy.language import Language
 from .config import SPACY_MODEL
 
 
+_DISABLED = ["ner", "lemmatizer", "tagger", "attribute_ruler"]
+
+
 @lru_cache(maxsize=1)
 def get_nlp() -> Language:
-    # Keep only the sentencizer-relevant components for speed.
-    nlp = spacy.load(SPACY_MODEL, disable=["ner", "lemmatizer", "tagger", "attribute_ruler"])
+    try:
+        nlp = spacy.load(SPACY_MODEL, disable=_DISABLED)
+    except OSError:
+        from spacy.cli import download as _download
+
+        print(f"[spacy] model {SPACY_MODEL} not found — downloading")
+        _download(SPACY_MODEL)
+        nlp = spacy.load(SPACY_MODEL, disable=_DISABLED)
     if "senter" not in nlp.pipe_names and "parser" not in nlp.pipe_names:
         nlp.add_pipe("sentencizer")
-    # spaCy has a 1M char default max; bump for whole books.
     nlp.max_length = 5_000_000
     return nlp
 
