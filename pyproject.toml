@@ -9,6 +9,7 @@ dependencies = [
     "spacy>=3.7",
     "matplotlib>=3.8",
     "jupyterlab>=4.0",
+    "marimo>=0.23.1",
 ]
 
 [build-system]
