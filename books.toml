@@ -48,3 +48,75 @@ book_id = "huckleberry_finn"
 title = "Adventures of Huckleberry Finn"
 author = "Mark Twain"
 source_url = "https://www.gutenberg.org/cache/epub/76/pg76.txt"
+
+[[books]]
+book_id = "emma"
+title = "Emma"
+author = "Jane Austen"
+source_url = "https://www.gutenberg.org/cache/epub/158/pg158.txt"
+
+[[books]]
+book_id = "great_expectations"
+title = "Great Expectations"
+author = "Charles Dickens"
+source_url = "https://www.gutenberg.org/cache/epub/1400/pg1400.txt"
+
+[[books]]
+book_id = "tale_of_two_cities"
+title = "A Tale of Two Cities"
+author = "Charles Dickens"
+source_url = "https://www.gutenberg.org/cache/epub/98/pg98.txt"
+
+[[books]]
+book_id = "jane_eyre"
+title = "Jane Eyre"
+author = "Charlotte Brontë"
+source_url = "https://www.gutenberg.org/cache/epub/1260/pg1260.txt"
+
+[[books]]
+book_id = "wuthering_heights"
+title = "Wuthering Heights"
+author = "Emily Brontë"
+source_url = "https://www.gutenberg.org/cache/epub/768/pg768.txt"
+
+[[books]]
+book_id = "heart_of_darkness"
+title = "Heart of Darkness"
+author = "Joseph Conrad"
+source_url = "https://www.gutenberg.org/cache/epub/219/pg219.txt"
+
+[[books]]
+book_id = "war_of_the_worlds"
+title = "The War of the Worlds"
+author = "H. G. Wells"
+source_url = "https://www.gutenberg.org/cache/epub/36/pg36.txt"
+
+[[books]]
+book_id = "treasure_island"
+title = "Treasure Island"
+author = "Robert Louis Stevenson"
+source_url = "https://www.gutenberg.org/cache/epub/120/pg120.txt"
+
+[[books]]
+book_id = "scarlet_letter"
+title = "The Scarlet Letter"
+author = "Nathaniel Hawthorne"
+source_url = "https://www.gutenberg.org/cache/epub/25344/pg25344.txt"
+
+[[books]]
+book_id = "dubliners"
+title = "Dubliners"
+author = "James Joyce"
+source_url = "https://www.gutenberg.org/cache/epub/2814/pg2814.txt"
+
+[[books]]
+book_id = "metamorphosis"
+title = "Metamorphosis"
+author = "Franz Kafka"
+source_url = "https://www.gutenberg.org/cache/epub/5200/pg5200.txt"
+
+[[books]]
+book_id = "crime_and_punishment"
+title = "Crime and Punishment"
+author = "Fyodor Dostoevsky"
+source_url = "https://www.gutenberg.org/cache/epub/2554/pg2554.txt"
