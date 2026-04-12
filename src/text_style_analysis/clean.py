@@ -17,12 +17,16 @@ _BRACKETED_BLOCK = re.compile(r"\[[^\[\]]*\]", re.DOTALL)
 # Gutenberg italic markers.
 _UNDERSCORE = re.compile(r"_")
 
-# Chapter heading lines. Allows an optional title after the number, so
-# "CHAPTER 1. Loomings." and "CHAPTER I. Down the Rabbit-Hole" both match,
-# along with the bare "CHAPTER II." form.
+# Chapter/book/part/volume heading lines. Allows an optional title after the
+# number, so "CHAPTER 1. Loomings.", "CHAPTER I. Down the Rabbit-Hole",
+# "BOOK the First--Recalled to Life", "PART THE SECOND", and
+# "CHAPTER THE LAST" all match. Case-insensitive throughout.
 _CHAPTER_HEADING = re.compile(
-    r"^\s*(?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\b.*$",
-    re.MULTILINE,
+    r"^\s*(?:CHAPTER|BOOK|PART|VOLUME)"
+    r"\s+(?:the\s+)?"
+    r"(?:[IVXLCDM\d]+|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)"
+    r"\b.*$",
+    re.MULTILINE | re.IGNORECASE,
 )
 
 # TOC-style entry: roman numeral or digit, a period, then a capitalized
@@ -151,11 +155,28 @@ def _looks_like_prose(paragraph: str) -> bool:
     return True
 
 
+def _strip_leading_non_prose(text: str) -> str:
+    """After trim_matter, the text may still begin with a few short
+    non-prose paragraphs — titles ('Wuthering Heights'), bylines
+    ('by Emily Brontë'), story-title TOCs ('The Sisters / An Encounter
+    / Araby'), or short epigraphs. Skip forward to the first paragraph
+    that passes the strict prose test."""
+    paragraphs = text.split("\n\n")
+    start = next(
+        (i for i, p in enumerate(paragraphs) if _looks_like_prose(p)),
+        0,
+    )
+    return "\n\n".join(paragraphs[start:])
+
+
 def _is_chapter_heading(paragraph: str) -> bool:
     return bool(_CHAPTER_HEADING.match(paragraph.strip()))
 
 
-_CHAPTER_NUMBER = re.compile(r"^\s*(?:CHAPTER|Chapter)\s+(\w+)")
+_CHAPTER_NUMBER = re.compile(
+    r"^\s*(?:CHAPTER|BOOK|PART|VOLUME)\s+(?:the\s+)?(\w+)",
+    re.IGNORECASE,
+)
 _FIRST_CHAPTER_TOKENS = {"1", "I", "i"}
 
 
@@ -358,6 +379,7 @@ def clean_text(text: str, strip_gutenberg: bool = True) -> str:
     text = strip_italic_markers(text)
     text = collapse_whitespace(text)
     text = trim_matter(text)
+    text = _strip_leading_non_prose(text)
     text = remove_chapter_headings(text)
     text = remove_section_headers(text)
     text = collapse_whitespace(text)
