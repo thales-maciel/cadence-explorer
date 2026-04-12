@@ -75,11 +75,17 @@ Open `notebooks/01_explore.ipynb`.
 2. Strip Project Gutenberg `*** START ***` / `*** END ***` markers.
 3. Strip `[Illustration: …]` and similar bracketed editor blocks (iteratively, so nested brackets unwrap).
 4. Strip standalone italic underscores (Gutenberg `_word_` emphasis).
-5. `trim_matter`: finds the first `CHAPTER` heading paragraph as an anchor, walks backward collecting body paragraphs (to pick up Chapter I prose, whose heading is usually decorated away) until it hits a TOC entry (paragraph ending in a page number) or centered / all-caps text. Similarly trims backmatter.
-6. Remove standalone chapter heading lines.
-7. Final whitespace collapse.
+5. `trim_matter` — drop frontmatter and backmatter:
+    - **Detect a table of contents first.** A TOC is either (a) one paragraph containing three or more `"N. Title"` numbered entries (Alice, Dracula — the TOC gets collapsed onto one line by whitespace normalization), or (b) a run of at least three adjacent chapter-heading paragraphs (Moby Dick, Huck Finn — one entry per paragraph). TOC detection is restricted to the region before the first substantial prose paragraph, so Melville's Cetology taxonomy and similar numbered lists deep in body text don't get misflagged.
+    - **Anchor on a "real" chapter heading.** A real chapter heading is a paragraph matching `CHAPTER N[. Title]` where (i) the paragraph isn't itself TOC-like, (ii) the adjacent paragraph isn't also a chapter heading (TOC entries cluster), and (iii) the next few paragraphs contain at least one substantial prose paragraph. The search starts after the detected TOC.
+    - **Decide whether to walk back.** If the first real anchor is chapter 1/I *and* a TOC was detected, start exactly at the anchor — reaching back would pull in dedications, etymology sections or editorial notes sitting between the TOC and chapter 1. Otherwise walk body paragraphs backward from the anchor to pick up a missing chapter 1 whose heading got stripped earlier (Pride's decorated `"Chapter I."`, Frankenstein's Walton letters).
+    - **Walk forward from the last anchor** through body paragraphs to pick up final-chapter content. Each walk stops at a non-body paragraph (centered, mostly uppercase, ends with a page number, TOC-like, or chapter heading) or after five consecutive short paragraphs, which signals a TOC-style block.
+    - **Fallback** for books without a `CHAPTER` heading at all (Doyle's `"I. A Scandal in Bohemia"` story titles): scan from each end for the first non-TOC-like `_looks_like_prose` paragraph.
+6. Drop whole paragraphs whose first line is a chapter heading (catches both single-line `"CHAPTER II."` and the two-line form `"CHAPTER I.\nDown the Rabbit-Hole"`).
+7. Drop short all-caps paragraphs that act as section headers (`"JONATHAN HARKER'S JOURNAL"`, publisher colophons).
+8. Final whitespace collapse.
 
-After sentence tokenization, rows with `word_count == 0` (punctuation-only "sentences" spaCy emits for scene breaks) are dropped, and `sentence_idx` is re-indexed contiguous from 0.
+After sentence tokenization, rows with `word_count == 0` (punctuation-only "sentences" spaCy emits for scene breaks, em-dashes, asterisks) are dropped, and `sentence_idx` is re-indexed contiguous from 0.
 
 ## Sentence table schema
 
