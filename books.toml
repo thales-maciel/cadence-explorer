@@ -6,3 +6,45 @@ book_id = "pride_prejudice"
 title = "Pride and Prejudice"
 author = "Jane Austen"
 source_url = "https://www.gutenberg.org/cache/epub/1342/pg1342.txt"
+
+[[books]]
+book_id = "moby_dick"
+title = "Moby-Dick; or, The Whale"
+author = "Herman Melville"
+source_url = "https://www.gutenberg.org/cache/epub/2701/pg2701.txt"
+
+[[books]]
+book_id = "frankenstein"
+title = "Frankenstein; or, The Modern Prometheus"
+author = "Mary Shelley"
+source_url = "https://www.gutenberg.org/cache/epub/84/pg84.txt"
+
+[[books]]
+book_id = "alice_in_wonderland"
+title = "Alice's Adventures in Wonderland"
+author = "Lewis Carroll"
+source_url = "https://www.gutenberg.org/cache/epub/11/pg11.txt"
+
+[[books]]
+book_id = "sherlock_holmes"
+title = "The Adventures of Sherlock Holmes"
+author = "Arthur Conan Doyle"
+source_url = "https://www.gutenberg.org/cache/epub/1661/pg1661.txt"
+
+[[books]]
+book_id = "dracula"
+title = "Dracula"
+author = "Bram Stoker"
+source_url = "https://www.gutenberg.org/cache/epub/345/pg345.txt"
+
+[[books]]
+book_id = "dorian_gray"
+title = "The Picture of Dorian Gray"
+author = "Oscar Wilde"
+source_url = "https://www.gutenberg.org/cache/epub/174/pg174.txt"
+
+[[books]]
+book_id = "huckleberry_finn"
+title = "Adventures of Huckleberry Finn"
+author = "Mark Twain"
+source_url = "https://www.gutenberg.org/cache/epub/76/pg76.txt"
