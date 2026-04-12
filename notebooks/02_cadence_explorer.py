@@ -51,6 +51,50 @@ def _(mo):
 
 
 @app.cell
+def _(mo):
+    mo.accordion({
+        "What counts as a sentence?": mo.md(r"""
+        Sentences come from **spaCy's English pipeline** (`en_core_web_sm`)
+        applied paragraph-by-paragraph. spaCy's statistical parser (or
+        `sentencizer` fallback) decides where sentence boundaries fall —
+        handling dialogue, abbreviations like "Mr.", ellipses, em-dashes,
+        and multi-clause periods.
+
+        Before tokenization, each book's raw Gutenberg text is cleaned:
+
+        - Gutenberg header/footer markers stripped
+        - `[Illustration: …]` editor blocks removed
+        - Italic `_word_` underscores dropped
+        - Front/backmatter (title pages, TOC, dedications, colophons)
+          trimmed via chapter-heading anchors
+        - Chapter/book/part heading paragraphs removed
+        - Short all-caps section headers removed
+
+        Then paragraphs are split on blank lines and fed to spaCy.
+
+        **What counts as a word** inside a sentence:
+        the regex `\b[\w'’-]+\b` — alphanumerics plus apostrophes
+        (straight and curly) and hyphens. So "it's", "well-known",
+        and "Elizabeth's" each count as one word.
+
+        **Post-filter**: sentences with `word_count == 0` (punctuation-
+        only "sentences" spaCy emits for scene breaks, lone em-dashes,
+        or stray asterisks) are dropped, and `sentence_idx` is re-indexed
+        contiguous from 0 per book.
+
+        **Known boundary noise**: a handful of books still carry ~1–3
+        junk sentences from dedications, epigraphs, or story-title
+        TOCs that weren't structurally strippable (Treasure Island's
+        dedication, War of the Worlds' Kepler epigraph, Dubliners' story
+        list). They don't meaningfully shift aggregate stats across
+        thousands of sentences, but individual sentence inspection near
+        the start of those books will surface them.
+        """),
+    })
+    return
+
+
+@app.cell
 def _(mo, sentences_by_book):
     _all_ids = sorted(sentences_by_book.keys())
     book_select = mo.ui.multiselect(
