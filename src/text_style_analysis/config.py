@@ -12,6 +12,7 @@ PROCESSED_DIR = DATA_DIR / "processed"
 
 BOOKS_TOML = PROJECT_ROOT / "books.toml"
 SUMMARY_PATH = PROCESSED_DIR / "book_summary.parquet"
+FINGERPRINT_PATH = PROCESSED_DIR / "book_fingerprint.parquet"
 
 SPACY_MODEL = "en_core_web_sm"
 

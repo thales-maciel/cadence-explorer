@@ -447,5 +447,162 @@ def _(n_longest, sel_df):
     return
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ---
+    ## Author fingerprint
+
+    Each book is reduced to eight normalized features (0 = lowest in the corpus, 1 = highest).
+    The radar shows where each title sits relative to the full 28-book corpus — not just within
+    the author's own range — so shapes are directly comparable across authors.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.accordion({
+        "Feature glossary": mo.md(r"""
+        | axis | what it measures |
+        |---|---|
+        | **avg length** | mean words per sentence |
+        | **variability** | CV = stddev ÷ mean — scale-free spread |
+        | **right skew** | how far the long-sentence tail pulls |
+        | **short sents** | fraction ≤ 7 words (dialogue, exclamations) |
+        | **long sents** | fraction ≥ 40 words (rhetorical, complex) |
+        | **cadence cluster** | lag-1 autocorrelation — do long sentences cluster together? |
+        | **IQR** | interquartile range (p75 − p25) |
+        | **irregularity** | burstiness = (σ − μ) / (σ + μ), normalized — higher = more erratic rhythm |
+
+        All values are **min-max normalized** across the full corpus, so 0 and 1 are anchored
+        to the corpus extremes, not the author's own range.
+        """),
+    })
+    return
+
+
+@app.cell
+def _(read_parquet):
+    from text_style_analysis.config import FINGERPRINT_PATH as _FP_PATH
+    fingerprint = read_parquet(_FP_PATH)
+    return (fingerprint,)
+
+
+@app.cell
+def _(fingerprint, pl):
+    _FEATURES = [
+        ("mean_wc",       "avg length"),
+        ("cv_wc",         "variability"),
+        ("skewness_wc",   "right skew"),
+        ("short_ratio",   "short sents"),
+        ("long_ratio",    "long sents"),
+        ("lag1_autocorr", "cadence cluster"),
+        ("iqr_wc",        "IQR"),
+        ("burstiness",    "irregularity"),
+    ]
+    _cols = [f for f, _ in _FEATURES]
+    radar_labels = [l for _, l in _FEATURES]
+    _lo = {c: float(fingerprint[c].min()) for c in _cols}
+    _hi = {c: float(fingerprint[c].max()) for c in _cols}
+
+    def _norm(row):
+        return [
+            (row[c] - _lo[c]) / (_hi[c] - _lo[c]) if _hi[c] > _lo[c] else 0.5
+            for c in _cols
+        ]
+
+    fp_norm = {row["book_id"]: _norm(row) for row in fingerprint.iter_rows(named=True)}
+    fp_authors = sorted(fingerprint["author"].unique().to_list())
+    fp_by_author = {
+        a: fingerprint.filter(pl.col("author") == a)["book_id"].to_list()
+        for a in fp_authors
+    }
+    return fp_norm, radar_labels, fp_authors, fp_by_author
+
+
+@app.cell
+def _(np, plt, radar_labels):
+    def draw_radar(ax, book_ids, norm_vals, color_offset=0):
+        """Draw one author's books onto a pre-created polar axis.
+
+        Each book gets its own line; traces are overlaid so shapes are easy to compare.
+        color_offset shifts the tab10 palette so left/right panels don't share colours.
+        """
+        N = len(radar_labels)
+        angles = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
+        angles += angles[:1]
+        ax.set_theta_offset(np.pi / 2)
+        ax.set_theta_direction(-1)
+        ax.set_thetagrids(np.degrees(angles[:-1]), radar_labels, fontsize=8)
+        ax.set_ylim(0, 1)
+        ax.set_yticks([0.25, 0.5, 0.75])
+        ax.set_yticklabels(["25%", "50%", "75%"], fontsize=6, color="grey")
+        ax.grid(True, alpha=0.3)
+        _cmap = plt.get_cmap("tab10")
+        for i, bid in enumerate(book_ids):
+            vals = norm_vals[bid] + [norm_vals[bid][0]]
+            color = _cmap((i + color_offset) % 10)
+            ax.plot(angles, vals, "o-", lw=1.8, color=color, label=bid, alpha=0.9)
+            ax.fill(angles, vals, alpha=0.08, color=color)
+        ax.legend(loc="upper right", bbox_to_anchor=(1.45, 1.2), fontsize=8)
+    return (draw_radar,)
+
+
+@app.cell
+def _(mo):
+    mo.md("### Single author")
+    return
+
+
+@app.cell
+def _(fp_authors, mo):
+    fp_author_pick = mo.ui.dropdown(
+        options=fp_authors,
+        value="Jane Austen",
+        label="author",
+    )
+    mo.hstack([fp_author_pick], justify="start")
+    return (fp_author_pick,)
+
+
+@app.cell
+def _(draw_radar, fp_author_pick, fp_by_author, fp_norm, plt):
+    _author = fp_author_pick.value
+    fig_radar, ax_radar = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
+    draw_radar(ax_radar, fp_by_author[_author], fp_norm)
+    ax_radar.set_title(_author, pad=15, fontsize=12, fontweight="bold")
+    fig_radar.tight_layout()
+    fig_radar
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md("### Compare two authors")
+    return
+
+
+@app.cell
+def _(fp_authors, mo):
+    cmp_left = mo.ui.dropdown(options=fp_authors, value="Jane Austen", label="left")
+    cmp_right = mo.ui.dropdown(options=fp_authors, value="Charles Dickens", label="right")
+    mo.hstack([cmp_left, cmp_right], justify="start", gap=2)
+    return (cmp_left, cmp_right)
+
+
+@app.cell
+def _(cmp_left, cmp_right, draw_radar, fp_by_author, fp_norm, plt):
+    fig_cmp, (ax_l, ax_r) = plt.subplots(
+        1, 2, figsize=(13, 6), subplot_kw=dict(polar=True)
+    )
+    for _ax, _a in [(ax_l, cmp_left.value), (ax_r, cmp_right.value)]:
+        draw_radar(_ax, fp_by_author[_a], fp_norm)
+        _ax.set_title(_a, pad=15, fontsize=11, fontweight="bold")
+    fig_cmp.tight_layout()
+    fig_cmp
+    return
+
+
 if __name__ == "__main__":
     app.run()

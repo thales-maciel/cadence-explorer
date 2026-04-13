@@ -5,8 +5,9 @@ import urllib.request
 import polars as pl
 
 from .clean import clean_text, split_paragraphs
-from .config import BOOKS, SUMMARY_PATH, Book
+from .config import BOOKS, FINGERPRINT_PATH, SUMMARY_PATH, Book
 from .io import read_parquet, read_text, write_parquet, write_text
+from .fingerprint import fingerprint_all
 from .metrics import build_sentence_frame, summarize_book
 from .tokenize import iter_sentences
 
@@ -69,7 +70,14 @@ def run(
         frames.append(sentence_frame_for(book, force=force))
 
     sentences = pl.concat(frames, how="vertical_relaxed")
+
     summary = summarize_book(sentences)
     write_parquet(summary, SUMMARY_PATH)
     print(f"[done] wrote {SUMMARY_PATH}")
+
+    book_frames = {book.book_id: frames[i] for i, book in enumerate(books)}
+    fingerprint = fingerprint_all(book_frames)
+    write_parquet(fingerprint, FINGERPRINT_PATH)
+    print(f"[done] wrote {FINGERPRINT_PATH}")
+
     return sentences, summary
