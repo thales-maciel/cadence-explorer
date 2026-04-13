@@ -120,3 +120,59 @@ book_id = "crime_and_punishment"
 title = "Crime and Punishment"
 author = "Fyodor Dostoevsky"
 source_url = "https://www.gutenberg.org/cache/epub/2554/pg2554.txt"
+
+# ── Fingerprint cluster: Jane Austen ─────────────────────────────────────────
+
+[[books]]
+book_id = "sense_and_sensibility"
+title = "Sense and Sensibility"
+author = "Jane Austen"
+source_url = "https://www.gutenberg.org/cache/epub/161/pg161.txt"
+
+[[books]]
+book_id = "persuasion"
+title = "Persuasion"
+author = "Jane Austen"
+source_url = "https://www.gutenberg.org/cache/epub/105/pg105.txt"
+
+# ── Fingerprint cluster: Charles Dickens ─────────────────────────────────────
+
+[[books]]
+book_id = "oliver_twist"
+title = "Oliver Twist"
+author = "Charles Dickens"
+source_url = "https://www.gutenberg.org/cache/epub/730/pg730.txt"
+
+[[books]]
+book_id = "david_copperfield"
+title = "David Copperfield"
+author = "Charles Dickens"
+source_url = "https://www.gutenberg.org/cache/epub/766/pg766.txt"
+
+# ── Fingerprint cluster: Arthur Conan Doyle ──────────────────────────────────
+
+[[books]]
+book_id = "hound_of_the_baskervilles"
+title = "The Hound of the Baskervilles"
+author = "Arthur Conan Doyle"
+source_url = "https://www.gutenberg.org/cache/epub/2852/pg2852.txt"
+
+[[books]]
+book_id = "study_in_scarlet"
+title = "A Study in Scarlet"
+author = "Arthur Conan Doyle"
+source_url = "https://www.gutenberg.org/cache/epub/244/pg244.txt"
+
+# ── Fingerprint cluster: H. G. Wells ─────────────────────────────────────────
+
+[[books]]
+book_id = "time_machine"
+title = "The Time Machine"
+author = "H. G. Wells"
+source_url = "https://www.gutenberg.org/cache/epub/35/pg35.txt"
+
+[[books]]
+book_id = "invisible_man"
+title = "The Invisible Man"
+author = "H. G. Wells"
+source_url = "https://www.gutenberg.org/cache/epub/5230/pg5230.txt"

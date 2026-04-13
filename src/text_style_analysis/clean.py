@@ -31,7 +31,7 @@ _CHAPTER_HEADING = re.compile(
 
 # TOC-style entry: roman numeral or digit, a period, then a capitalized
 # word. Used to count how "list-of-titles" a paragraph looks.
-_TOC_ENTRY = re.compile(r"(?:^|\s)(?:[IVXLCDM]+|\d+)\.\s+[A-Z]")
+_TOC_ENTRY = re.compile(r"(?:^|\s)(?:[IVXLCDM]+|\d+)\.?\s+[A-Z]")
 
 _MULTI_BLANK = re.compile(r"\n{3,}")
 _TRAILING_WS = re.compile(r"[ \t]+\n")
