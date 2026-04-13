@@ -253,34 +253,64 @@ def _(plt, selected_summary):
 def _(mo, window_slider):
     mo.md(
         f"## Cadence curves (window = {window_slider.value})\n\n"
-        "Rolling mean on normalized 0→1 x-axis for cross-length comparison."
+        "Each panel shows one book's rolling mean. "
+        "Shared X axis (0 = start, 1 = end). "
+        "Toggle **normalize Y** to remove absolute-level differences and compare shapes only."
     )
     return
 
 
 @app.cell
-def _(np, pl, plt, selected_books, window_slider):
-    fig_curves, ax_curves = plt.subplots(figsize=(12, 6))
+def _(mo):
+    normalize_y = mo.ui.switch(value=False, label="normalize Y per book")
+    mo.hstack([normalize_y], justify="start")
+    return (normalize_y,)
+
+
+@app.cell
+def _(normalize_y, np, pl, plt, selected_books, window_slider):
     _w = window_slider.value
-    _cmap = plt.get_cmap("tab10")
-    for _i, (_bid, _df) in enumerate(selected_books.items()):
-        if _df.height <= _w:
-            continue
-        _rolling = (
+    _books = [(bid, df) for bid, df in selected_books.items() if df.height > _w]
+    _n = len(_books)
+
+    _ncols = min(4, _n) if _n else 1
+    _nrows = int(np.ceil(_n / _ncols)) if _n else 1
+    fig_curves, _axes = plt.subplots(
+        _nrows, _ncols,
+        figsize=(12, 2.6 * _nrows),
+        sharex=True,
+        squeeze=False,
+    )
+    _axs = _axes.flatten()
+    _cmap = plt.get_cmap("tab20")
+
+    for _i, (_bid, _df) in enumerate(_books):
+        _ax = _axs[_i]
+        _rm = (
             _df.with_columns(
                 pl.col("word_count").rolling_mean(window_size=_w).alias("rm")
-            ).drop_nulls("rm")
+            )
+            .drop_nulls("rm")["rm"]
+            .to_numpy()
         )
-        _pos = np.linspace(0, 1, _rolling.height)
-        ax_curves.plot(
-            _pos, _rolling["rm"].to_numpy(),
-            lw=1.5, alpha=0.85, label=_bid, color=_cmap(_i % 10),
-        )
-    ax_curves.set_xlabel("position in book (0 = start, 1 = end)")
-    ax_curves.set_ylabel(f"rolling mean (window {_w})")
-    ax_curves.set_title("Cadence across the arc of each book")
-    ax_curves.legend(loc="upper right", fontsize=8, ncols=2)
-    ax_curves.grid(alpha=0.3)
+        _pos = np.linspace(0, 1, len(_rm))
+        if normalize_y.value:
+            _lo, _hi = _rm.min(), _rm.max()
+            _rm = (_rm - _lo) / (_hi - _lo) if _hi > _lo else _rm * 0
+        _ax.plot(_pos, _rm, lw=1.4, color=_cmap(_i % 20))
+        _ax.set_title(_bid, fontsize=8, pad=3)
+        _ax.grid(alpha=0.25)
+        _ax.tick_params(labelsize=7)
+        if normalize_y.value:
+            _ax.set_ylim(-0.05, 1.05)
+
+    for _j in range(_n, len(_axs)):
+        _axs[_j].set_visible(False)
+
+    _ylabel = "rolling mean (normalized)" if normalize_y.value else f"rolling mean (window {_w})"
+    fig_curves.supxlabel("position in book", fontsize=9, y=0.01)
+    fig_curves.supylabel(_ylabel, fontsize=9, x=0.01)
+    fig_curves.suptitle("Cadence across the arc of each book", fontsize=11, y=1.01)
     fig_curves.tight_layout()
     fig_curves
     return
