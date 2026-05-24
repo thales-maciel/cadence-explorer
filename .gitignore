@@ -23,6 +23,7 @@ site/
 .ipynb_checkpoints/
 *.ipynb_checkpoints
 notebooks/__marimo__/
+notebooks/public/
 
 # Caches
 .mypy_cache/

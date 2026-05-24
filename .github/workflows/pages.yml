@@ -42,14 +42,16 @@ jobs:
       - name: Build analysis data
         run: uv run python scripts/run_pipeline.py
 
+      - name: Prepare browser data
+        run: uv run python scripts/prepare_pages_data.py
+
       - name: Export Marimo notebook
         run: |
-          mkdir -p site
-          uv run marimo export html notebooks/02_cadence_explorer.py \
-            --no-include-code \
-            --output site/index.html \
+          uv run marimo export html-wasm notebooks/02_cadence_explorer.py \
+            --output site \
+            --mode run \
+            --no-show-code \
             --force
-          touch site/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

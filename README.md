@@ -76,16 +76,17 @@ uv run marimo run notebooks/02_cadence_explorer.py
 ## GitHub Pages
 
 The repository includes a GitHub Actions workflow that builds the cached
-analysis data and exports the Marimo explorer to `site/index.html` for GitHub
-Pages. In the GitHub repository settings, set Pages to deploy from GitHub
-Actions; pushes to `main` will publish the exported explorer.
+analysis data, copies the browser-readable CSV files into
+`notebooks/public/data/`, and exports the Marimo explorer as a WASM-powered
+static site for GitHub Pages. In the GitHub repository settings, set Pages to
+deploy from GitHub Actions; pushes to `main` will publish the explorer.
 
 To build the static page locally:
 
 ```bash
 uv run python scripts/run_pipeline.py
-mkdir -p site
-uv run marimo export html notebooks/02_cadence_explorer.py --no-include-code -o site/index.html -f
+uv run python scripts/prepare_pages_data.py
+uv run marimo export html-wasm notebooks/02_cadence_explorer.py -o site --mode run --no-show-code -f
 ```
 
 ## Tests

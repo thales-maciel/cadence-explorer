@@ -1,3 +1,13 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "marimo",
+#     "matplotlib",
+#     "numpy",
+#     "pandas>=2.2,<3",
+# ]
+# ///
+
 import marimo
 
 __generated_with = "0.23.1"
@@ -11,30 +21,87 @@ def _():
 
 
 @app.cell
-def _():
+def _(mo):
+    import json
     import matplotlib.pyplot as plt
     import numpy as np
-    import polars as pl
+    import pandas as pd
+    import tomllib
+    from pathlib import Path
 
-    from text_style_analysis.config import BOOKS, SUMMARY_PATH
-    from text_style_analysis.io import read_parquet
-    return BOOKS, SUMMARY_PATH, np, pl, plt, read_parquet
+    def _is_url(location):
+        return location.startswith(("http://", "https://"))
+
+    def _read_text(path):
+        location = str(path)
+        if _is_url(location):
+            from pyodide.http import open_url
+
+            return open_url(location).read()
+        return Path(path).read_text(encoding="utf-8")
+
+    def read_frame(path):
+        location = str(path)
+        is_csv = location.split("?", 1)[0].lower().endswith(".csv")
+        if _is_url(location):
+            if not is_csv:
+                raise ValueError(f"Static browser data must be CSV: {location}")
+            from pyodide.http import open_url
+
+            return pd.read_csv(open_url(location))
+        return pd.read_csv(location) if is_csv else pd.read_parquet(location)
+
+    def _load_manifest():
+        public_data_dir = mo.notebook_location() / "public" / "data"
+        try:
+            return public_data_dir, json.loads(
+                _read_text(public_data_dir / "manifest.json")
+            )
+        except Exception as exc:
+            if _is_url(str(public_data_dir)):
+                raise RuntimeError(
+                    "Could not load static Pages data from "
+                    f"{public_data_dir}. Run scripts/prepare_pages_data.py "
+                    "before exporting the WASM notebook."
+                ) from exc
+            project_root = Path(__file__).resolve().parents[1]
+            books_toml = tomllib.loads(
+                (project_root / "books.toml").read_text(encoding="utf-8")
+            )
+            return project_root / "data", {
+                "books": [
+                    {
+                        "book_id": book["book_id"],
+                        "title": book["title"],
+                        "author": book["author"],
+                        "sentences_path": (
+                            f"interim/{book['book_id']}.sentences.parquet"
+                        ),
+                    }
+                    for book in books_toml.get("books", [])
+                ],
+                "summary_path": "processed/book_summary.parquet",
+                "fingerprint_path": "processed/book_fingerprint.parquet",
+            }
+
+    data_dir, data_manifest = _load_manifest()
+    return data_dir, data_manifest, np, pd, plt, read_frame
 
 
 @app.cell
-def _(BOOKS, pl, read_parquet):
+def _(data_dir, data_manifest, read_frame):
     sentences_by_book = {
-        _b.book_id: read_parquet(_b.sentences_path) for _b in BOOKS
+        _book["book_id"]: read_frame(data_dir / _book["sentences_path"])
+        for _book in data_manifest["books"]
     }
-    all_sentences = pl.concat(
-        list(sentences_by_book.values()), how="vertical_relaxed"
-    )
-    return all_sentences, sentences_by_book
+    return (sentences_by_book,)
 
 
 @app.cell
-def _(SUMMARY_PATH, read_parquet):
-    summary = read_parquet(SUMMARY_PATH).sort("mean_sentence_length")
+def _(data_dir, data_manifest, read_frame):
+    summary = read_frame(data_dir / data_manifest["summary_path"]).sort_values(
+        "mean_sentence_length"
+    )
     return (summary,)
 
 
@@ -44,7 +111,7 @@ def _(mo):
     # Cadence Explorer
 
     Cross-book sentence-length analysis. All plots read from cached
-    parquet — no tokenization here. Use the controls below to filter
+    browser data — no tokenization here. Use the controls below to filter
     books, tune the rolling window, and drill into individual texts.
     """)
     return
@@ -144,7 +211,7 @@ def _(mo, sentences_by_book):
 
 
 @app.cell
-def _(book_select, pl, sentences_by_book, sort_by, summary):
+def _(book_select, sentences_by_book, sort_by, summary):
     selected_ids = book_select.value or list(sentences_by_book.keys())
     selected_books = {k: v for k, v in sentences_by_book.items() if k in selected_ids}
     _sort_col = {
@@ -153,8 +220,9 @@ def _(book_select, pl, sentences_by_book, sort_by, summary):
         "name": "book_id",
     }[sort_by.value]
     selected_summary = (
-        summary.filter(pl.col("book_id").is_in(selected_ids))
-        .sort(_sort_col)
+        summary.loc[summary["book_id"].isin(selected_ids)]
+        .sort_values(_sort_col)
+        .reset_index(drop=True)
     )
     return selected_books, selected_ids, selected_summary
 
@@ -173,7 +241,7 @@ def _(selected_summary):
 
 @app.cell
 def _(mo, selected_books):
-    _total = sum(_df.height for _df in selected_books.values())
+    _total = sum(len(_df) for _df in selected_books.values())
     mo.hstack(
         [
             mo.stat(value=str(len(selected_books)), label="books"),
@@ -196,7 +264,7 @@ def _(plt, selected_books, selected_summary):
     _data = [selected_books[_b]["word_count"].to_numpy() for _b in _ordered]
     _labels = [
         f"{_r['book_id']}\n({_r['author']})"
-        for _r in selected_summary.iter_rows(named=True)
+        for _r in selected_summary.to_dict("records")
     ]
 
     fig_violin, ax_violin = plt.subplots(figsize=(12, 6))
@@ -228,13 +296,13 @@ def _(mo):
 @app.cell
 def _(plt, selected_summary):
     fig_scatter, ax_scatter = plt.subplots(figsize=(9, 6))
-    if selected_summary.height > 0:
+    if len(selected_summary) > 0:
         ax_scatter.scatter(
             selected_summary["mean_sentence_length"].to_numpy(),
             selected_summary["stddev_sentence_length"].to_numpy(),
             s=110, alpha=0.75, edgecolor="k",
         )
-        for _r in selected_summary.iter_rows(named=True):
+        for _r in selected_summary.to_dict("records"):
             ax_scatter.annotate(
                 _r["book_id"],
                 (_r["mean_sentence_length"], _r["stddev_sentence_length"]),
@@ -268,9 +336,9 @@ def _(mo):
 
 
 @app.cell
-def _(normalize_y, np, pl, plt, selected_books, window_slider):
+def _(normalize_y, np, plt, selected_books, window_slider):
     _w = window_slider.value
-    _books = [(bid, df) for bid, df in selected_books.items() if df.height > _w]
+    _books = [(bid, df) for bid, df in selected_books.items() if len(df) > _w]
     _n = len(_books)
 
     _ncols = min(4, _n) if _n else 1
@@ -286,13 +354,7 @@ def _(normalize_y, np, pl, plt, selected_books, window_slider):
 
     for _i, (_bid, _df) in enumerate(_books):
         _ax = _axs[_i]
-        _rm = (
-            _df.with_columns(
-                pl.col("word_count").rolling_mean(window_size=_w).alias("rm")
-            )
-            .drop_nulls("rm")["rm"]
-            .to_numpy()
-        )
+        _rm = _df["word_count"].rolling(window=_w).mean().dropna().to_numpy()
         _pos = np.linspace(0, 1, len(_rm))
         if normalize_y.value:
             _lo, _hi = _rm.min(), _rm.max()
@@ -326,18 +388,18 @@ def _(mo, threshold_slider):
 
 
 @app.cell
-def _(pl, plt, selected_books, selected_summary, threshold_slider):
+def _(plt, selected_books, selected_summary, threshold_slider):
     fig_hot, ax_hot = plt.subplots(figsize=(12, 6))
     _order = selected_summary["book_id"].to_list()
     _thresh = threshold_slider.value
     for _y, _bid in enumerate(_order):
         _df = selected_books[_bid]
-        _long = _df.filter(pl.col("word_count") >= _thresh)
-        if _long.height == 0:
+        _long = _df.loc[_df["word_count"] >= _thresh]
+        if len(_long) == 0:
             continue
-        _pos = _long["sentence_idx"].to_numpy() / max(1, _df.height - 1)
+        _pos = _long["sentence_idx"].to_numpy() / max(1, len(_df) - 1)
         ax_hot.scatter(
-            _pos, [_y] * _long.height,
+            _pos, [_y] * len(_long),
             s=_long["word_count"].to_numpy() * 0.6,
             alpha=0.45, color="crimson", edgecolor="none",
         )
@@ -403,7 +465,7 @@ def _(mo, sel_df):
     _max = int(sel_df["word_count"].max())
     mo.hstack(
         [
-            mo.stat(value=str(sel_df.height), label="sentences"),
+            mo.stat(value=str(len(sel_df)), label="sentences"),
             mo.stat(value=f"{_mean:.1f}", label="mean wc"),
             mo.stat(value=f"{_median:.0f}", label="median wc"),
             mo.stat(value=f"{_std:.1f}", label="stddev"),
@@ -415,13 +477,11 @@ def _(mo, sel_df):
 
 
 @app.cell
-def _(np, picker, pl, plt, sel_df, show_raw, window_slider):
+def _(np, picker, plt, sel_df, show_raw, window_slider):
     _w = window_slider.value
     fig_detail, ax_detail = plt.subplots(2, 1, figsize=(12, 7))
 
-    sel_rolling = sel_df.with_columns(
-        pl.col("word_count").rolling_mean(window_size=_w).alias("rm")
-    )
+    sel_rolling = sel_df.assign(rm=sel_df["word_count"].rolling(window=_w).mean())
     _xs = sel_rolling["sentence_idx"].to_numpy()
 
     if show_raw.value:
@@ -470,9 +530,10 @@ def _(mo):
 
 @app.cell
 def _(n_longest, sel_df):
-    top_longest = sel_df.sort("word_count", descending=True).head(
-        n_longest.value
-    ).select("sentence_idx", "word_count", "sentence_text")
+    top_longest = (
+        sel_df.sort_values("word_count", ascending=False)
+        .head(n_longest.value)[["sentence_idx", "word_count", "sentence_text"]]
+    )
     top_longest
     return
 
@@ -513,14 +574,13 @@ def _(mo):
 
 
 @app.cell
-def _(read_parquet):
-    from text_style_analysis.config import FINGERPRINT_PATH as _FP_PATH
-    fingerprint = read_parquet(_FP_PATH)
+def _(data_dir, data_manifest, read_frame):
+    fingerprint = read_frame(data_dir / data_manifest["fingerprint_path"])
     return (fingerprint,)
 
 
 @app.cell
-def _(fingerprint, pl):
+def _(fingerprint):
     _FEATURES = [
         ("mean_wc",       "avg length"),
         ("cv_wc",         "variability"),
@@ -542,10 +602,13 @@ def _(fingerprint, pl):
             for c in _cols
         ]
 
-    fp_norm = {row["book_id"]: _norm(row) for row in fingerprint.iter_rows(named=True)}
-    fp_authors = sorted(fingerprint["author"].unique().to_list())
+    fp_norm = {
+        row["book_id"]: _norm(row)
+        for row in fingerprint.to_dict("records")
+    }
+    fp_authors = sorted(fingerprint["author"].unique().tolist())
     fp_by_author = {
-        a: fingerprint.filter(pl.col("author") == a)["book_id"].to_list()
+        a: fingerprint.loc[fingerprint["author"] == a, "book_id"].tolist()
         for a in fp_authors
     }
     return fp_norm, radar_labels, fp_authors, fp_by_author
