@@ -5,24 +5,35 @@ __pycache__/
 .eggs/
 build/
 dist/
+site/
 .venv/
 .python-version.local
 
-# uv
-uv.lock
+# Local environment
+.env
+.env.*
+!.env.example
 
-# Jupyter
+# Local agent/tool state
+.agents/
+.claude/
+.codex/
+
+# Jupyter / marimo
 .ipynb_checkpoints/
 *.ipynb_checkpoints
+notebooks/__marimo__/
 
 # Caches
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
 
-# Local data artifacts (keep raw if you want; ignore derived)
+# Local data artifacts
+data/raw/*
 data/interim/*
 data/processed/*
+!data/raw/.gitkeep
 !data/interim/.gitkeep
 !data/processed/.gitkeep
 

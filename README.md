@@ -34,9 +34,9 @@ is passed.
 uv run python scripts/run_pipeline.py
 ```
 
-That's it. On first run `uv` syncs dependencies, the pipeline downloads
-the spaCy English model if it's missing, and any book with a `source_url`
-is fetched into `data/raw/`. Subsequent runs are cached.
+That's it. On first run `uv` syncs dependencies, including the spaCy English
+model, and any book with a `source_url` is fetched into `data/raw/`.
+Subsequent runs are cached.
 
 Force a full rebuild:
 
@@ -66,6 +66,33 @@ uv run jupyter lab
 ```
 
 Open `notebooks/01_explore.ipynb`.
+
+The interactive Marimo explorer can be run locally:
+
+```bash
+uv run marimo run notebooks/02_cadence_explorer.py
+```
+
+## GitHub Pages
+
+The repository includes a GitHub Actions workflow that builds the cached
+analysis data and exports the Marimo explorer to `site/index.html` for GitHub
+Pages. In the GitHub repository settings, set Pages to deploy from GitHub
+Actions; pushes to `main` will publish the exported explorer.
+
+To build the static page locally:
+
+```bash
+uv run python scripts/run_pipeline.py
+mkdir -p site
+uv run marimo export html notebooks/02_cadence_explorer.py --no-include-code -o site/index.html -f
+```
+
+## Tests
+
+```bash
+uv run pytest
+```
 
 ## Cleaning
 
